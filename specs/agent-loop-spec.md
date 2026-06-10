@@ -122,7 +122,16 @@ for tool_call in assistant_message.tool_calls:
 *The loop should stop when: (a) the LLM returns a response with no tool calls, OR (b) the MAX_TOOL_ROUNDS limit is reached. Describe how you will detect each condition and what you will return in each case.*
 
 ```
-[your answer here]
+On each round, read `assistant_message = response.choices[0].message`.
+
+If `assistant_message.tool_calls` is missing or empty, the model has stopped
+requesting tools, so return the assistant message's text content. If the content
+is empty or `None`, return a short fallback response instead of an empty string.
+
+Track the number of rounds that execute tool calls. If that count reaches
+`MAX_TOOL_ROUNDS`, stop the loop and return a user-readable fallback explaining
+that the agent could not finish gathering tool data safely. This prevents an
+infinite loop if the model keeps retrying the same tool call.
 ```
 
 ---
@@ -132,7 +141,10 @@ for tool_call in assistant_message.tool_calls:
 *Once the loop exits because there are no more tool calls, how do you extract the text content from the response object? What field holds the string you should return?*
 
 ```
-[your answer here]
+The final answer string is stored on `response.choices[0].message.content`.
+After a no-tool-call response, return `assistant_message.content.strip()` when
+it is present. If it is blank, return a fallback message so `run_agent()` never
+returns an empty string.
 ```
 
 ---
@@ -144,20 +156,20 @@ for tool_call in assistant_message.tool_calls:
 **Trace of a working agent turn (what tools were called and in what order):**
 
 ```
-Query: "How should I care for my calathea?"
-Round 1 tool call: [tool name, args]
-Round 2 tool call: [tool name, args] (if any)
-Final response: [brief description]
+Observed query: "How should I water my monstera this time of year?"
+Round 1 tool calls: lookup_plant({"plant_name": "monstera"}), get_seasonal_conditions({})
+Final response: cited Monstera watering guidance and adjusted it for the current Summer seasonal conditions.
 ```
 
 **What happens when you ask about a plant that isn't in the database?**
 
 ```
-[describe the behavior you observed]
+Observed query: "How do I care for my bird of paradise?"
+The agent called lookup_plant({"plant_name": "bird of paradise"}), received found=False, acknowledged that the plant was not in the local database, and offered cautious general care guidance instead of claiming database-specific data.
 ```
 
 **One thing about the tool call API that surprised you:**
 
 ```
-[your answer here]
+Optional tool arguments can come back as JSON null, not just "{}". The loop needs to treat that as an empty dict before dispatching the tool.
 ```

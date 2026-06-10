@@ -128,4 +128,59 @@ def run_agent(user_message: str, history: list) -> str:
 
     Before writing code, complete specs/agent-loop-spec.md.
     """
-    return "🌱 Agent not yet implemented. Complete Milestone 2 to activate the Plant Advisor."
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    for turn in history:
+        if isinstance(turn, dict):
+            role = turn.get("role")
+            content = turn.get("content")
+            if role in {"user", "assistant"} and content:
+                messages.append({"role": role, "content": content})
+            continue
+
+        user_msg, assistant_msg = turn
+        messages.append({"role": "user", "content": user_msg})
+        if assistant_msg:
+            messages.append({"role": "assistant", "content": assistant_msg})
+
+    messages.append({"role": "user", "content": user_message})
+
+    for _ in range(MAX_TOOL_ROUNDS):
+        response = _client.chat.completions.create(
+            model=LLM_MODEL,
+            messages=messages,
+            tools=TOOL_DEFINITIONS,
+            tool_choice="auto",
+            temperature=0,
+        )
+        assistant_message = response.choices[0].message
+
+        if not assistant_message.tool_calls:
+            content = assistant_message.content
+            if content and content.strip():
+                return content.strip()
+            return "I couldn't generate a complete plant care response. Please try rephrasing your question."
+
+        messages.append(assistant_message)
+
+        for tool_call in assistant_message.tool_calls:
+            tool_name = tool_call.function.name
+            try:
+                tool_args = json.loads(tool_call.function.arguments or "{}")
+            except json.JSONDecodeError:
+                tool_args = {}
+            if tool_args is None:
+                tool_args = {}
+
+            tool_result = dispatch_tool(tool_name, tool_args)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "name": tool_name,
+                "content": tool_result,
+            })
+
+    return (
+        "I couldn't finish gathering plant care data safely. Please try asking "
+        "a more specific plant care question."
+    )

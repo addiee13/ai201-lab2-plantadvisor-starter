@@ -70,7 +70,13 @@ likely match for clean user input. Aliases are the broadest net, so they go last
 *Aliases are stored as a list of strings. How will you check if the normalized input matches any alias in the list? Write your approach in pseudocode or plain English.*
 
 ```
-[your answer here]
+For each plant, build a lowercase list from `plant.get("aliases", [])` and
+check whether the normalized input is in that list. This keeps the comparison
+case-insensitive while preserving the original plant data returned to the agent.
+
+If this database grew much larger, I would build a precomputed name index at
+module load time that maps every normalized key, display name, and alias to the
+matching plant dict, so lookups are O(1) instead of scanning every plant.
 ```
 
 ---
@@ -80,7 +86,7 @@ likely match for clean user input. Aliases are the broadest net, so they go last
 *When a plant isn't found, the agent will read your message and use it to decide what to tell the user. Write the exact string you'll return — make it useful to the agent, not just to a human reading logs.*
 
 ```
-[your answer here]
+No plant matching '{normalized}' found in the database. Tell the user this plant is not in the local database, do not invent plant-specific care data, and offer cautious general care guidance or ask for more details.
 ```
 
 ---
@@ -91,17 +97,18 @@ likely match for clean user input. Aliases are the broadest net, so they go last
 
 **Test: does `"devil's ivy"` return the pothos entry?**
 ```
-[yes / no — if no, describe what happened]
+yes - it returns found=True with the full Pothos entry.
 ```
 
 **Test: does `"SNAKE PLANT"` return the snake plant entry?**
 ```
-[yes / no — if no, describe what happened]
+yes - it returns found=True with the full Snake Plant entry.
 ```
 
 **One edge case you discovered while implementing:**
 ```
-[your answer here]
+Normalize before every comparison. Input like " devil's ivy " only works if
+leading/trailing whitespace is stripped before alias matching.
 ```
 
 ---
@@ -183,12 +190,12 @@ The full season dict from `_season_data`, plus a `detected_season` boolean. Exam
 
 **Test: does calling with `season=None` return the correct season for the current month?**
 ```
-Current month: [month]
-Expected season: [season]
-Returned season: [season]
+Current month: June
+Expected season: Summer
+Returned season: Summer
 ```
 
 **Test: does calling with `season="winter"` return winter data regardless of the current month?**
 ```
-[yes / no]
+yes
 ```
